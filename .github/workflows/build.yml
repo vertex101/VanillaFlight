@@ -40,7 +40,18 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" build/libs/*.jar --verify-tag --title "Vanilla Flight $GITHUB_REF_NAME" --generate-notes
+        # The requirements come first, followed by the notes GitHub generates.
+        run: |
+          property() { sed -n "s/^$1=//p" gradle.properties | tr -d '\r'; }
+          minecraft=$(property minecraft_version)
+          neo=$(property neo_version)
+          curios=$(property curios_version | cut -d. -f1)
+          # Stops here if a version is missing.
+          sed -e "s/@minecraft_version@/${minecraft:?}/g" \
+              -e "s/@neo_version@/${neo:?}/g" \
+              -e "s/@curios_major@/${curios:?}/g" \
+              .github/release-notes.md > build/release-notes.md
+          gh release create "$GITHUB_REF_NAME" build/libs/*.jar --verify-tag --title "Vanilla Flight $GITHUB_REF_NAME" --notes-file build/release-notes.md --generate-notes
 
       # Only a convenience, so a full storage quota must not fail the build.
       - name: Keep the jar as a test build
