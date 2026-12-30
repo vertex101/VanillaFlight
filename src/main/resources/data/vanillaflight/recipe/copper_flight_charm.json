@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "F": "minecraft:feather",
+    "S": "minecraft:string",
+    "C": "#minecraft:copper_tool_materials"
+  },
+  "pattern": [
+    "FSF",
+    "CCC",
+    "FCF"
+  ],
+  "result": {
+    "id": "vanillaflight:copper_flight_charm"
+  }
+}

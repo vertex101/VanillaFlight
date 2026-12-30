@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "M": "#minecraft:gold_tool_materials",
+    "B": "vanillaflight:copper_flight_charm"
+  },
+  "pattern": [
+    " M ",
+    "MBM",
+    " M "
+  ],
+  "result": {
+    "id": "vanillaflight:gold_flight_charm"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "item.vanillaflight.copper_flight_charm": "Copper Flight Charm",
+  "item.vanillaflight.gold_flight_charm": "Gold Flight Charm",
+  "item.vanillaflight.diamond_flight_charm": "Diamond Flight Charm",
+  "item.vanillaflight.netherite_flight_charm": "Netherite Flight Charm",
+  "item.vanillaflight.flight_charm.speed": "Flight speed: %s%%",
+  "curios.identifier.flight_charm": "Flight Charm",
+  "curios.modifiers.flight_charm": "When worn as flight charm:"
+}

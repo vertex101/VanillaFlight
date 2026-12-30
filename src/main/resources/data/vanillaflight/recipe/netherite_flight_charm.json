@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smithing_transform",
+  "addition": "#minecraft:netherite_tool_materials",
+  "base": "vanillaflight:diamond_flight_charm",
+  "result": {
+    "id": "vanillaflight:netherite_flight_charm"
+  },
+  "template": "minecraft:netherite_upgrade_smithing_template"
+}
