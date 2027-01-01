@@ -1,6 +1,8 @@
 package com.vanillaflight.test;
 
 import com.mojang.authlib.GameProfile;
+import com.vanillaflight.Config;
+import com.vanillaflight.FlightEvents;
 import com.vanillaflight.VanillaFlight;
 import com.vanillaflight.item.CharmTier;
 import com.vanillaflight.item.FlightCharmItem;
@@ -28,6 +30,7 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -36,7 +39,6 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.SlotContext;
-import top.theillusivec4.curios.common.data.CuriosSlotResources;
 
 @EventBusSubscriber(modid = VanillaFlight.MOD_ID)
 public final class CharmTests {
@@ -50,6 +52,8 @@ public final class CharmTests {
         }
         TESTS.put("creative_keeps_its_speed", CharmTests::creativeKeepsItsSpeed);
         TESTS.put("other_speeds_are_left_alone", CharmTests::otherSpeedsAreLeftAlone);
+        TESTS.put("config_changes_speed", CharmTests::configChangesSpeed);
+        TESTS.put("config_grounds_dimensions", CharmTests::configGroundsDimensions);
     }
 
     private CharmTests() {}
@@ -109,7 +113,7 @@ public final class CharmTests {
         helper.runAfterDelay(5, () -> {
             player.doTick();
             helper.assertTrue(player.mayFly(), "can not fly");
-            helper.assertValueEqual(player.getAbilities().getFlyingSpeed(), tier.speed(), "speed");
+            helper.assertValueEqual(player.getAbilities().getFlyingSpeed(), FlightEvents.speed(tier), "speed");
             player.getAbilities().flying = true;
             player.doTick();
             helper.assertTrue(player.getAbilities().flying, "stopped flying");
@@ -118,7 +122,7 @@ public final class CharmTests {
         helper.runAfterDelay(10, () -> {
             player.doTick();
             helper.assertFalse(player.mayFly() || player.getAbilities().flying, "still flies without the charm");
-            helper.assertValueEqual(player.getAbilities().getFlyingSpeed(), CharmTier.CREATIVE_SPEED, "speed without the charm");
+            helper.assertValueEqual(player.getAbilities().getFlyingSpeed(), FlightEvents.CREATIVE_SPEED, "speed without the charm");
             leave(helper, player);
             helper.succeed();
         });
@@ -129,7 +133,7 @@ public final class CharmTests {
         wear(player, charm(CharmTier.COPPER));
         helper.runAfterDelay(5, () -> {
             player.doTick();
-            helper.assertValueEqual(player.getAbilities().getFlyingSpeed(), CharmTier.CREATIVE_SPEED, "creative speed");
+            helper.assertValueEqual(player.getAbilities().getFlyingSpeed(), FlightEvents.CREATIVE_SPEED, "creative speed");
             leave(helper, player);
             helper.succeed();
         });
@@ -140,6 +144,47 @@ public final class CharmTests {
         player.getAbilities().setFlyingSpeed(0.2F);
         player.doTick();
         helper.assertValueEqual(player.getAbilities().getFlyingSpeed(), 0.2F, "speed set by another mod");
+        leave(helper, player);
+        helper.succeed();
+    }
+
+    private static void configChangesSpeed(GameTestHelper helper) {
+        ServerPlayer player = join(helper, GameType.SURVIVAL);
+        wear(player, charm(CharmTier.GOLD));
+        player.doTick();
+        int before = Config.SPEED.get(CharmTier.GOLD).get();
+        try {
+            Config.SPEED.get(CharmTier.GOLD).set(200);
+            player.doTick();
+            helper.assertValueEqual(player.getAbilities().getFlyingSpeed(), FlightEvents.CREATIVE_SPEED * 2, "speed after changing the config");
+        } finally {
+            Config.SPEED.get(CharmTier.GOLD).set(before);
+        }
+        wear(player, ItemStack.EMPTY);
+        player.doTick();
+        helper.assertValueEqual(player.getAbilities().getFlyingSpeed(), FlightEvents.CREATIVE_SPEED, "speed without the charm");
+        leave(helper, player);
+        helper.succeed();
+    }
+
+    private static void configGroundsDimensions(GameTestHelper helper) {
+        ServerPlayer player = join(helper, GameType.SURVIVAL);
+        wear(player, charm(CharmTier.NETHERITE));
+        player.setServerLevel(helper.getLevel().getServer().getLevel(Level.NETHER));
+        player.doTick();
+        helper.assertTrue(player.mayFly(), "can not fly in the Nether by default");
+        try {
+            Config.FLY_IN_NETHER.set(false);
+            player.getAbilities().flying = true;
+            player.doTick();
+            helper.assertFalse(player.mayFly() || player.getAbilities().flying, "flies in the Nether although that is turned off");
+            helper.assertTrue(Config.canFlyIn(Level.END), "the End was turned off too");
+            player.setServerLevel(helper.getLevel());
+            player.doTick();
+            helper.assertTrue(player.mayFly(), "can not fly after leaving the Nether");
+        } finally {
+            Config.FLY_IN_NETHER.set(true);
+        }
         leave(helper, player);
         helper.succeed();
     }
@@ -163,9 +208,7 @@ public final class CharmTests {
         NetworkRegistry.configureMockConnection(connection);
         server.getPlayerList().placeNewPlayer(connection, player, cookie);
         player.setGameMode(gameType);
-        // The test server claims to be singleplayer, where Curios does nothing until the client knows the slots. There is no client here.
-        CuriosSlotResources.CLIENT.setSlots(CuriosSlotResources.SERVER.getSlots());
-        // Into the test area, which is loaded. Curios only applies charms to players that are ticking.
+        // Into the test area, which is loaded.
         Vec3 pos = helper.absoluteVec(new Vec3(1.5, 2, 1.5));
         player.teleportTo(pos.x, pos.y, pos.z);
         return player;

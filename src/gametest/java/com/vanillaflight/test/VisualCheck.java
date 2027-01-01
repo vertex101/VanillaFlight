@@ -1,13 +1,16 @@
 package com.vanillaflight.test;
 
 import com.mojang.logging.LogUtils;
+import com.vanillaflight.FlightEvents;
 import com.vanillaflight.VanillaFlight;
 import com.vanillaflight.item.CharmTier;
 import com.vanillaflight.item.FlightCharmItem;
 import com.vanillaflight.registry.ModItems;
 import java.util.function.Consumer;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
@@ -16,12 +19,15 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.common.network.client.CPacketOpenCurios;
@@ -82,7 +88,7 @@ public final class VisualCheck {
             case 100 -> {
                 report("right-click wears the charm", CuriosApi.getCuriosInventory(minecraft.player).orElseThrow().isEquipped(ModItems.CHARMS.get(CharmTier.COPPER).get()));
                 report("client may fly", minecraft.player.mayFly());
-                report("client has the copper speed", minecraft.player.getAbilities().getFlyingSpeed() == CharmTier.COPPER.speed());
+                report("client has the copper speed", minecraft.player.getAbilities().getFlyingSpeed() == FlightEvents.speed(CharmTier.COPPER));
                 onServer(minecraft, player -> {
                     CuriosApi.getCuriosInventory(player).orElseThrow().setEquippedCurio(FlightCharmItem.SLOT, 0, new ItemStack(ModItems.CHARMS.get(CharmTier.GOLD).get()));
                     player.teleportTo(player.getX(), player.getY() + 30, player.getZ());
@@ -99,9 +105,52 @@ public final class VisualCheck {
                 report("stays in the air", minecraft.player.getAbilities().flying && Math.abs(minecraft.player.getY() - height) < 0.01);
                 ClientPacketDistributor.sendToServer(new CPacketOpenCurios(ItemStack.EMPTY));
             }
-            case 200 -> shoot(minecraft, "1_slot");
-            case 220 -> minecraft.player.closeContainer();
-            case 230 -> {
+            case 180 -> shoot(minecraft, "1_slot");
+            case 181 -> {
+                minecraft.player.closeContainer();
+                minecraft.gui.hud.toggle();
+                minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                wear(minecraft, CharmTier.COPPER);
+            }
+            case 200 -> shoot(minecraft, "3_wings_copper");
+            case 201 -> wear(minecraft, CharmTier.GOLD);
+            case 211 -> shoot(minecraft, "3_wings_gold");
+            case 212 -> wear(minecraft, CharmTier.DIAMOND);
+            case 222 -> shoot(minecraft, "3_wings_diamond");
+            case 223 -> wear(minecraft, CharmTier.NETHERITE);
+            case 233 -> shoot(minecraft, "3_wings_netherite");
+            case 234 -> {
+                wear(minecraft, CharmTier.GOLD);
+                minecraft.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+            }
+            case 244 -> shoot(minecraft, "4_wings_front");
+            case 245 -> {
+                // A floor to stand on, to see folded wings.
+                onServer(minecraft, player -> BlockPos.betweenClosed(player.blockPosition().offset(-4, -1, -4), player.blockPosition().offset(4, -1, 4))
+                        .forEach(pos -> player.level().setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState())));
+                minecraft.player.getAbilities().flying = false;
+                minecraft.player.onUpdateAbilities();
+                minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            }
+            case 275 -> shoot(minecraft, "5_wings_folded");
+            case 276 -> minecraft.options.keyShift.setDown(true);
+            case 286 -> shoot(minecraft, "6_wings_sneaking");
+            case 287 -> {
+                minecraft.options.keyShift.setDown(false);
+                minecraft.options.setCameraType(CameraType.FIRST_PERSON);
+                minecraft.gui.hud.toggle();
+                minecraft.gui.setScreen(new ConfigurationScreen(ModList.get().getModContainerById(VanillaFlight.MOD_ID).orElseThrow(), null));
+            }
+            case 297 -> shoot(minecraft, "7_config");
+            case 298 -> {
+                minecraft.gui.setScreen(null);
+                onServer(minecraft, player -> player.teleportTo(player.getX(), player.getY() + 5, player.getZ()));
+            }
+            case 301 -> {
+                minecraft.player.getAbilities().flying = true;
+                minecraft.player.onUpdateAbilities();
+            }
+            case 320 -> {
                 height = minecraft.player.getY();
                 ticks = 0;
                 minecraft.disconnectWithSavingScreen();
@@ -115,7 +164,7 @@ public final class VisualCheck {
             case 100 -> {
                 LogUtils.getLogger().info("VISUAL CHECK height before {} and after {}", height, minecraft.player.getY());
                 report("still flying after coming back", minecraft.player.getAbilities().flying && Math.abs(minecraft.player.getY() - height) < 0.5);
-                report("still has the gold speed", minecraft.player.getAbilities().getFlyingSpeed() == CharmTier.GOLD.speed());
+                report("still has the gold speed", minecraft.player.getAbilities().getFlyingSpeed() == FlightEvents.speed(CharmTier.GOLD));
                 shoot(minecraft, "2_back_in_the_air");
             }
             case 120 -> minecraft.stop();
@@ -134,6 +183,11 @@ public final class VisualCheck {
 
     private static void report(String what, boolean passed) {
         LogUtils.getLogger().info("VISUAL CHECK {}: {}", what, passed ? "PASSED" : "FAILED");
+    }
+
+    private static void wear(Minecraft minecraft, CharmTier tier) {
+        onServer(minecraft, player -> CuriosApi.getCuriosInventory(player).orElseThrow()
+                .setEquippedCurio(FlightCharmItem.SLOT, 0, new ItemStack(ModItems.CHARMS.get(tier).get())));
     }
 
     private static void shoot(Minecraft minecraft, String name) {

@@ -2,68 +2,79 @@ package com.vanillaflight;
 
 import com.vanillaflight.item.CharmTier;
 import com.vanillaflight.item.FlightCharmItem;
+import com.vanillaflight.registry.ModAttachments;
 import java.util.Optional;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import top.theillusivec4.curios.api.CuriosApi;
-import top.theillusivec4.curios.api.SlotResult;
-import top.theillusivec4.curios.api.type.capability.ICurioItem;
 
 @EventBusSubscriber(modid = VanillaFlight.MOD_ID)
 public final class FlightEvents {
+    /** How fast players fly in creative mode. */
+    public static final float CREATIVE_SPEED = 0.05F;
+
+    private static final AttributeModifier FLIGHT = new AttributeModifier(
+            Identifier.fromNamespaceAndPath(VanillaFlight.MOD_ID, "flight"), 1, AttributeModifier.Operation.ADD_VALUE);
+
     private FlightEvents() {}
 
-    /**
-     * Curios only applies the charm's effect a moment after joining, and the game stops players from flying before that.
-     * Applying it right away keeps players who left in mid-air from falling when they come back.
-     */
+    /** The game stops players who may not fly later in the same tick, so players who left in mid-air keep flying when they come back. */
     @SubscribeEvent
-    static void keepFlyingAfterJoining(PlayerEvent.PlayerLoggedInEvent event) {
-        wornCharm(event.getEntity()).ifPresent(worn -> ICurioItem.forEachModifier(worn.stack(), worn.slotContext(), (attribute, modifier) -> {
-            AttributeInstance instance = event.getEntity().getAttribute(attribute);
-            if (instance != null) {
-                instance.addOrUpdateTransientModifier(modifier);
-            }
-        }));
+    static void tick(PlayerTickEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            Optional<CharmTier> charm = Config.canFlyIn(player.level().dimension()) ? wornCharm(player) : Optional.empty();
+            updateFlight(player, charm.isPresent());
+            // Creative and spectator mode keep their own speed.
+            updateSpeed(player, player.isCreative() || player.isSpectator() ? Optional.empty() : charm);
+        }
     }
 
-    @SubscribeEvent
-    static void updateSpeed(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) {
+    private static void updateFlight(ServerPlayer player, boolean fly) {
+        AttributeInstance attribute = player.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
+        if (attribute == null || attribute.hasModifier(FLIGHT.id()) == fly) {
             return;
         }
+        if (fly) {
+            attribute.addTransientModifier(FLIGHT);
+        } else {
+            attribute.removeModifier(FLIGHT.id());
+        }
+    }
+
+    private static void updateSpeed(ServerPlayer player, Optional<CharmTier> charm) {
         float current = player.getAbilities().getFlyingSpeed();
-        float wanted = wantedSpeed(player, current);
+        float wanted = current;
+        if (charm.isPresent()) {
+            wanted = speed(charm.get());
+            if (player.getData(ModAttachments.CHARM_SPEED) != wanted) {
+                player.setData(ModAttachments.CHARM_SPEED, wanted);
+            }
+        } else if (player.hasData(ModAttachments.CHARM_SPEED)) {
+            // Only undo the charm's speed, not one that another mod set since.
+            if (current == player.getData(ModAttachments.CHARM_SPEED)) {
+                wanted = CREATIVE_SPEED;
+            }
+            player.removeData(ModAttachments.CHARM_SPEED);
+        }
         if (current != wanted) {
             player.getAbilities().setFlyingSpeed(wanted);
             player.onUpdateAbilities();
         }
     }
 
-    private static float wantedSpeed(ServerPlayer player, float current) {
-        // Creative and spectator mode keep their own speed.
-        if (!player.isCreative() && !player.isSpectator()) {
-            Optional<SlotResult> worn = wornCharm(player);
-            if (worn.isPresent()) {
-                return ((FlightCharmItem) worn.get().stack().getItem()).tier().speed();
-            }
-        }
-        // The speed is saved with the player. Only undo speeds that came from a charm, not those set by other mods.
-        for (CharmTier tier : CharmTier.values()) {
-            if (current == tier.speed()) {
-                return CharmTier.CREATIVE_SPEED;
-            }
-        }
-        return current;
+    public static float speed(CharmTier tier) {
+        return CREATIVE_SPEED * Config.percent(tier) / 100;
     }
 
-    private static Optional<SlotResult> wornCharm(Player player) {
+    private static Optional<CharmTier> wornCharm(ServerPlayer player) {
         return CuriosApi.getCuriosInventory(player)
-                .flatMap(curios -> curios.findFirstCurio(stack -> stack.getItem() instanceof FlightCharmItem));
+                .flatMap(curios -> curios.findFirstCurio(stack -> stack.getItem() instanceof FlightCharmItem))
+                .map(worn -> ((FlightCharmItem) worn.stack().getItem()).tier());
     }
 }

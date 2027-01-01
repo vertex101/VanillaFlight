@@ -5,5 +5,17 @@
   "item.vanillaflight.netherite_flight_charm": "Netherite Flight Charm",
   "item.vanillaflight.flight_charm.speed": "Flight speed: %s%%",
   "curios.identifier.flight_charm": "Flight Charm",
-  "curios.modifiers.flight_charm": "When worn as flight charm:"
+  "item.vanillaflight.flight_charm.flight": "Lets you fly while worn",
+  "vanillaflight.configuration.copperSpeed": "Copper charm speed (%)",
+  "vanillaflight.configuration.copperSpeed.tooltip": "Flight speed of the copper charm, in percent of creative mode.",
+  "vanillaflight.configuration.goldSpeed": "Gold charm speed (%)",
+  "vanillaflight.configuration.goldSpeed.tooltip": "Flight speed of the gold charm, in percent of creative mode.",
+  "vanillaflight.configuration.diamondSpeed": "Diamond charm speed (%)",
+  "vanillaflight.configuration.diamondSpeed.tooltip": "Flight speed of the diamond charm, in percent of creative mode.",
+  "vanillaflight.configuration.netheriteSpeed": "Netherite charm speed (%)",
+  "vanillaflight.configuration.netheriteSpeed.tooltip": "Flight speed of the netherite charm, in percent of creative mode.",
+  "vanillaflight.configuration.flyInNether": "Fly in the Nether",
+  "vanillaflight.configuration.flyInNether.tooltip": "Whether charms work in the Nether.",
+  "vanillaflight.configuration.flyInEnd": "Fly in the End",
+  "vanillaflight.configuration.flyInEnd.tooltip": "Whether charms work in the End."
 }

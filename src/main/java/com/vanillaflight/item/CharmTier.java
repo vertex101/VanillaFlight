@@ -7,27 +7,20 @@ public enum CharmTier {
     DIAMOND("diamond", 80),
     NETHERITE("netherite", 100);
 
-    /** How fast players fly in creative mode. */
-    public static final float CREATIVE_SPEED = 0.05F;
-
     private final String id;
-    private final int percent;
+    private final int defaultPercent;
 
-    CharmTier(String id, int percent) {
+    CharmTier(String id, int defaultPercent) {
         this.id = id;
-        this.percent = percent;
+        this.defaultPercent = defaultPercent;
     }
 
     public String id() {
         return id;
     }
 
-    /** Flight speed compared to creative mode. */
-    public int percent() {
-        return percent;
-    }
-
-    public float speed() {
-        return CREATIVE_SPEED * percent / 100;
+    /** Flight speed compared to creative mode, unless changed in the config. */
+    public int defaultPercent() {
+        return defaultPercent;
     }
 }
